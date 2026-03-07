@@ -40,7 +40,7 @@ jobs:
         run: npm pack --dry-run
 
   smoke:
-    name: Smoke (${{ matrix.os }} / Node ${{ matrix.node }})
+    name: Smoke installed package (${{ matrix.os }} / Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -65,42 +65,62 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build
-        run: pnpm build
-
-      - name: Smoke run (Linux)
+      - name: Pack + install + smoke (Linux)
         if: runner.os != 'Windows'
         shell: bash
         run: |
+          set -euo pipefail
+
+          PKG_TGZ=$(npm pack --silent)
+          mkdir -p .smoke && cd .smoke
+          npm init -y >/dev/null 2>&1
+          npm i "../$PKG_TGZ" >/dev/null 2>&1
+
           set +e
-          timeout 8s node dist/index.js > smoke.out 2> smoke.err
+          timeout 8s ./node_modules/.bin/unicoda-mcp > smoke.out 2> smoke.err
           status=$?
+          set -e
+
           if [ "$status" -eq 124 ]; then
-            echo "Server stayed up for 8s ✅"
+            echo "Installed package stayed up for 8s ✅"
             exit 0
           fi
-          echo "Server exited unexpectedly (status=$status)"
+
+          echo "Installed package exited unexpectedly (status=$status)"
           echo "--- stdout ---"
           cat smoke.out || true
           echo "--- stderr ---"
           cat smoke.err || true
           exit 1
 
-      - name: Smoke run (Windows)
+      - name: Pack + install + smoke (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $pkg = (npm pack --silent).Trim()
+
+          New-Item -ItemType Directory -Path .smoke -Force | Out-Null
+          Push-Location .smoke
+          npm init -y | Out-Null
+          npm i "..\$pkg" | Out-Null
+
           $out = "smoke.out"
           $err = "smoke.err"
-          $proc = Start-Process -FilePath node -ArgumentList "dist/index.js" -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          $cmd = "node_modules\.bin\unicoda-mcp.cmd"
+
+          $proc = Start-Process -FilePath $cmd -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
           Start-Sleep -Seconds 8
+
           if ($proc.HasExited) {
-            Write-Host "Server exited unexpectedly with code $($proc.ExitCode)"
+            Write-Host "Installed package exited unexpectedly with code $($proc.ExitCode)"
             Write-Host "--- stdout ---"
             if (Test-Path $out) { Get-Content $out }
             Write-Host "--- stderr ---"
             if (Test-Path $err) { Get-Content $err }
+            Pop-Location
             exit 1
           }
+
           Stop-Process -Id $proc.Id -Force
-          Write-Host "Server stayed up for 8s ✅"
+          Pop-Location
+          Write-Host "Installed package stayed up for 8s ✅"

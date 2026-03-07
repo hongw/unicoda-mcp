@@ -2,6 +2,15 @@
   "name": "unicoda-mcp",
   "version": "1.0.0",
   "description": "Unified AI Coding Agent MCP Server — wraps multiple coding agent SDKs (GitHub Copilot, OpenAI Codex, Claude Code) behind a consistent MCP interface",
+  "author": "Hong Wang",
+  "homepage": "https://github.com/hongw/unicoda-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongw/unicoda-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hongw/unicoda-mcp/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -24,7 +33,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "pnpm run build"
+    "prepack": "pnpm run build"
   },
   "keywords": [
     "mcp",
@@ -36,6 +45,9 @@
     "model-context-protocol"
   ],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=18"
   },

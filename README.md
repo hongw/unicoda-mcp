@@ -211,6 +211,3 @@ pnpm lint
 
 Contributions welcome! See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for internal design details and implementation notes.
 
-## License
-
-[MIT](LICENSE)

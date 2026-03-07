@@ -1,5 +1,8 @@
 # Unicoda MCP Server
 
+[![CI](https://github.com/hongw/unicoda-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/hongw/unicoda-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Unified AI Coding Agent MCP Server — wraps multiple coding agent SDKs behind a consistent [Model Context Protocol (MCP)](https://modelcontextprotocol.io) interface.
 
 ## Overview

@@ -27,6 +27,22 @@ jobs:
           cache: 'pnpm'
           registry-url: 'https://registry.npmjs.org'
 
+      - name: Validate tag version matches package.json
+        shell: bash
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+
+          echo "Tag version: $TAG_VERSION"
+          echo "Package version: $PKG_VERSION"
+
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "❌ Version mismatch: tag $GITHUB_REF_NAME != package.json $PKG_VERSION"
+            exit 1
+          fi
+
+          echo "✅ Tag and package.json versions match"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

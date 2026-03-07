@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@github/copilot':
+        specifier: ^0.0.420
+        version: 0.0.420
       '@github/copilot-sdk':
         specifier: ^0.1.30
         version: 0.1.30

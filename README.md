@@ -1,6 +1,41 @@
 # Unicoda MCP Server
 
-Unified AI Coding Agent MCP Server — wraps multiple coding agent SDKs behind a consistent MCP interface.
+Unified AI Coding Agent MCP Server — wraps multiple coding agent SDKs behind a consistent [Model Context Protocol (MCP)](https://modelcontextprotocol.io) interface.
+
+## Overview
+
+Unicoda lets MCP clients interact with different AI coding agents through a single, standardized abstraction layer. Instead of integrating each SDK separately, you get one consistent interface for workspace management, sessions, and chat.
+
+### Core Concepts
+
+| Concept | Description |
+|---------|-------------|
+| **Provider** | Backend SDK (copilot, codex, claude-code) |
+| **Workspace** | An agent instance bound to a project directory. Reads instruction files like `AGENTS.md` for context. |
+| **Session** | A conversation within a workspace. Supports multi-turn dialogue with context. |
+| **Request** | A single message send, tracked by `requestId`. |
+
+### Architecture
+
+```
+┌─────────────────┐
+│   MCP Client    │
+└────────┬────────┘
+         │ MCP Protocol
+         ▼
+┌─────────────────────────────────────────┐
+│            Unicoda MCP Server           │
+│  ┌─────────────────────────────────┐    │
+│  │      Unified Tool Interface     │    │
+│  └─────────────┬───────────────────┘    │
+│  ┌─────────────┴───────────────────┐    │
+│  │       Provider Abstraction      │    │
+│  │  ┌─────────┐ ┌───────┐ ┌─────┐  │    │
+│  │  │ Copilot │ │ Codex │ │ ... │  │    │
+│  │  └─────────┘ └───────┘ └─────┘  │    │
+│  └─────────────────────────────────┘    │
+└─────────────────────────────────────────┘
+```
 
 ## Supported Providers
 
@@ -13,9 +48,14 @@ Unified AI Coding Agent MCP Server — wraps multiple coding agent SDKs behind a
 ## Installation
 
 ```bash
-npm install -g unicoda-mcp
-# or
-npx unicoda-mcp
+# Clone and build
+git clone https://github.com/hongw/unicoda-mcp
+cd unicoda-mcp
+pnpm install
+pnpm build
+
+# Run
+node dist/index.js
 ```
 
 ## MCP Configuration
@@ -26,58 +66,134 @@ Add to your MCP client configuration:
 {
   "mcpServers": {
     "unicoda": {
-      "command": "npx",
-      "args": ["-y", "unicoda-mcp"],
+      "command": "node",
+      "args": ["/path/to/unicoda-mcp/dist/index.js"],
       "env": {
-        "UNICODA_PROVIDER": "copilot",
-        "UNICODA_AUTO_START_WORKSPACE": "true"
+        "UNICODA_PROVIDER": "copilot"
       }
     }
   }
 }
 ```
 
-## Configuration
+## Configuration Options
 
 | Parameter | Environment Variable | Default | Description |
 |-----------|---------------------|---------|-------------|
 | `--provider` | `UNICODA_PROVIDER` | `copilot` | Default provider |
 | `--auto-start-workspace` | `UNICODA_AUTO_START_WORKSPACE` | `true` | Auto-start workspace when needed |
-| `--max-workspaces` | `UNICODA_MAX_WORKSPACES` | `10` | Maximum workspace count |
+| `--max-workspaces` | `UNICODA_MAX_WORKSPACES` | `10` | Maximum concurrent workspaces |
 | `--workspace-ttl` | `UNICODA_WORKSPACE_TTL` | `1800000` | Workspace idle timeout (ms) |
 | `--port-range-start` | `UNICODA_PORT_RANGE_START` | `40000` | CLI port allocation start |
 
 ## Available Tools
 
 ### Workspace Management
-- **`workspace_start`** — Start a workspace for a project directory
-- **`workspace_stop`** — Stop a workspace
-- **`workspace_list`** — List all running workspaces
+
+| Tool | Description |
+|------|-------------|
+| `workspace_start` | Start a workspace for a project directory |
+| `workspace_stop` | Stop a workspace |
+| `workspace_list` | List all running workspaces |
 
 ### Session Management
-- **`session_create`** — Create a new conversation session
-- **`session_list`** — List sessions in a workspace
-- **`session_delete`** — Delete a session
-- **`session_history`** — Get chat history
+
+| Tool | Description |
+|------|-------------|
+| `session_create` | Create a new conversation session |
+| `session_list` | List sessions in a workspace |
+| `session_delete` | Delete a session |
+| `session_history` | Get full chat history |
 
 ### Chat
-- **`send`** — Send a message (returns immediately with requestId)
-- **`send_and_wait`** — Send a message and wait for completion
-- **`poll`** — Check request status and get accumulated messages (supports long-polling via `timeout` and detail filtering via `detail`)
-- **`abort`** — Abort an in-progress request
+
+| Tool | Description |
+|------|-------------|
+| `send` | Send a message (returns immediately with `requestId`) |
+| `send_and_wait` | Send a message and wait for completion |
+| `poll` | Check request status with optional long-polling |
+| `abort` | Abort an in-progress request |
 
 ### Utility
-- **`models_list`** — List available models
+
+| Tool | Description |
+|------|-------------|
+| `models_list` | List available models |
 
 ## Quick Start
 
-```
-1. session_create({ workspace: "/path/to/project" })
-   → { sessionId: "sess-xyz", workspaceId: "ws-abc", autoStarted: true }
+```javascript
+// 1. Create session (auto-starts workspace)
+session_create({ workspace: "/path/to/project" })
+// → { sessionId: "sess-xyz", workspaceId: "ws-abc", autoStarted: true }
 
-2. send_and_wait({ workspace: "ws-abc", sessionId: "sess-xyz", prompt: "Review src/main.ts" })
-   → { requestId: "req-123", status: "completed", messages: [...] }
+// 2. Send task and wait for completion
+send_and_wait({
+  workspace: "ws-abc",
+  sessionId: "sess-xyz",
+  prompt: "Add error handling to src/api.ts"
+})
+// → { requestId: "req-123", status: "completed", messages: [...] }
 ```
+
+## Poll Options
+
+The `poll` tool supports long-polling and response filtering:
+
+| Parameter | Description |
+|-----------|-------------|
+| `timeout` | Long-poll timeout (ms). Waits up to this duration for completion. |
+| `detail` | Response detail level: |
+| | `status` — Only `requestId` and `status` |
+| | `message` — Status + assistant text messages |
+| | `brief` — Status + messages + tool call summaries (truncated) |
+| | `full` — Everything (default) |
+
+## Message Format
+
+Responses include a `messages` array with conversation events:
+
+```typescript
+interface Message {
+  type: 'user' | 'assistant' | 'tool_call' | 'tool_result' | 'system' | 'error';
+  content: string;
+  timestamp: string;  // ISO8601
+  metadata?: {
+    toolName?: string;
+    toolArgs?: unknown;
+    toolResult?: unknown;
+    // ...
+  };
+}
+```
+
+## Request Status
+
+All requests follow a unified state machine:
+
+```
+queued → running → completed
+                 → error
+                 → timeout
+         ↓
+       aborted
+```
+
+## Error Handling
+
+Errors include structured information:
+
+```json
+{
+  "error": {
+    "code": "WORKSPACE_NOT_FOUND",
+    "message": "Workspace ws-xyz not found",
+    "retryable": false
+  }
+}
+```
+
+Common error codes: `WORKSPACE_NOT_FOUND`, `SESSION_NOT_FOUND`, `REQUEST_NOT_FOUND`, `TIMEOUT`, `CLI_START_FAILED`
 
 ## Development
 
@@ -88,6 +204,10 @@ pnpm test
 pnpm lint
 ```
 
+## Contributing
+
+Contributions welcome! See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for internal design details and implementation notes.
+
 ## License
 
-MIT
+[MIT](LICENSE)

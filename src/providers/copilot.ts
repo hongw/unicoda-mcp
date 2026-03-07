@@ -1,5 +1,5 @@
-import { CopilotClient, CopilotSession, approveAll } from '@github/copilot-sdk';
-import type { MessageOptions, SessionEvent } from '@github/copilot-sdk';
+import { CopilotClient, approveAll } from '@github/copilot-sdk';
+import type { MessageOptions, SessionEvent , CopilotSession} from '@github/copilot-sdk';
 import {
   cliConnectionLost,
   cliStartFailed,
@@ -80,7 +80,7 @@ export class CopilotProvider implements IProvider {
     }
 
     // Monitor connection loss
-    client.on('session.deleted' as 'session.deleted', () => {
+    client.on('session.deleted' as const, () => {
       // no-op; just keeping the subscription for lifecycle awareness
     });
 

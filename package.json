@@ -1,6 +1,6 @@
 {
   "name": "@hongw/unicoda-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Unified AI Coding Agent MCP Server — wraps multiple coding agent SDKs (GitHub Copilot, OpenAI Codex, Claude Code) behind a consistent MCP interface",
   "author": "Hong Wang",
   "homepage": "https://github.com/hongw/unicoda-mcp#readme",

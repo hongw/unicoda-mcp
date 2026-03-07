@@ -9,29 +9,118 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 9
-      
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'pnpm'
-      
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      
+
       - name: Build
         run: pnpm build
-      
+
       - name: Lint
         run: pnpm lint
-      
+
       - name: Test
         run: pnpm test
+
+      - name: Package dry-run
+        run: npm pack --dry-run
+
+  smoke:
+    name: Smoke installed package (${{ matrix.os }} / Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22', '24']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pack + install + smoke (Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PKG_TGZ=$(npm pack --silent | tail -n1 | tr -d '\r')
+          mkdir -p smoke_tmp && cd smoke_tmp
+          npm init -y >/dev/null 2>&1
+          npm i "../$PKG_TGZ"
+
+          set +e
+          timeout 8s ./node_modules/.bin/unicoda-mcp > smoke.out 2> smoke.err
+          status=$?
+          set -e
+
+          if [ "$status" -eq 124 ]; then
+            echo "Installed package stayed up for 8s ✅"
+            exit 0
+          fi
+
+          echo "Installed package exited unexpectedly (status=$status)"
+          echo "--- stdout ---"
+          cat smoke.out || true
+          echo "--- stderr ---"
+          cat smoke.err || true
+          exit 1
+
+      - name: Pack + install + smoke (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $pkg = (npm pack --silent | Select-Object -Last 1).Trim()
+
+          New-Item -ItemType Directory -Path smoke_tmp -Force | Out-Null
+          Push-Location smoke_tmp
+          npm init -y | Out-Null
+          npm i "..\$pkg"
+
+          $out = "smoke.out"
+          $err = "smoke.err"
+          $cmd = "node_modules\.bin\unicoda-mcp.cmd"
+
+          $proc = Start-Process -FilePath $cmd -PassThru -NoNewWindow -RedirectStandardOutput $out -RedirectStandardError $err
+          Start-Sleep -Seconds 8
+
+          if ($proc.HasExited) {
+            Write-Host "Installed package exited unexpectedly with code $($proc.ExitCode)"
+            Write-Host "--- stdout ---"
+            if (Test-Path $out) { Get-Content $out }
+            Write-Host "--- stderr ---"
+            if (Test-Path $err) { Get-Content $err }
+            Pop-Location
+            exit 1
+          }
+
+          Stop-Process -Id $proc.Id -Force
+          Pop-Location
+          Write-Host "Installed package stayed up for 8s ✅"

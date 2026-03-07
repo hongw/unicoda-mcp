@@ -71,10 +71,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          PKG_TGZ=$(npm pack --silent)
-          mkdir -p .smoke && cd .smoke
+          PKG_TGZ=$(npm pack --silent | tail -n1 | tr -d '\r')
+          mkdir -p smoke_tmp && cd smoke_tmp
           npm init -y >/dev/null 2>&1
-          npm i "../$PKG_TGZ" >/dev/null 2>&1
+          npm i "../$PKG_TGZ"
 
           set +e
           timeout 8s ./node_modules/.bin/unicoda-mcp > smoke.out 2> smoke.err
@@ -97,12 +97,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $pkg = (npm pack --silent).Trim()
+          $pkg = (npm pack --silent | Select-Object -Last 1).Trim()
 
-          New-Item -ItemType Directory -Path .smoke -Force | Out-Null
-          Push-Location .smoke
+          New-Item -ItemType Directory -Path smoke_tmp -Force | Out-Null
+          Push-Location smoke_tmp
           npm init -y | Out-Null
-          npm i "..\$pkg" | Out-Null
+          npm i "..\$pkg"
 
           $out = "smoke.out"
           $err = "smoke.err"

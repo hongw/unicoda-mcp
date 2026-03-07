@@ -210,4 +210,4 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for internal design details.
 
 ## License
 
-MIT
+[MIT](LICENSE)

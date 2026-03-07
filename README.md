@@ -51,13 +51,17 @@ Unicoda lets MCP clients interact with different AI coding agents through a sing
 ## Installation
 
 ```bash
-# Clone and build
+# Run directly from npm
+npx @hongw/unicoda-mcp
+
+# Or install globally
+npm install -g @hongw/unicoda-mcp
+
+# Or clone and build from source
 git clone https://github.com/hongw/unicoda-mcp
 cd unicoda-mcp
 pnpm install
 pnpm build
-
-# Run
 node dist/index.js
 ```
 

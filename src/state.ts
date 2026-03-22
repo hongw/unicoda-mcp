@@ -29,6 +29,8 @@ export class StateManager {
 
     // Start TTL cleanup
     this.ttlInterval = setInterval(() => this.cleanupExpired(), 60_000);
+    // Do not keep Node process alive solely for periodic cleanup timer.
+    this.ttlInterval.unref();
   }
 
   // -----------------------------------------------------------------------
